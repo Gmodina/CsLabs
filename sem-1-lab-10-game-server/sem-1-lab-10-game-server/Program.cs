@@ -9,16 +9,15 @@ public class Program
     {
         var server = new Server();
         var sergey = new Player("Seryoga");
-        var fr = new FileReader("players.csv");
+        var reader = new FileReader("players.csv");
         
         server.ConnectPlayer();
         server.ConnectPlayer();
         server.ConnectPlayer();
         server.ConnectPlayer(sergey);
-        server.ConnectPlayers(fr.PlayersList);
+        server.ConnectPlayers(reader.PlayersList);
         
-        var allPlrs = server.GetAllPlayers();
-        Console.WriteLine(allPlrs);
+        Console.WriteLine(server.GetAllPlayers());
         
         // MeasureTheTime();
         
@@ -34,15 +33,16 @@ public class Program
 
     private static void MeasureTheTime()
     {
-        var stopwatch = Stopwatch.StartNew();
         var server = new Server();
         var fr = new FileReader("players.csv");
         server.ConnectPlayers(fr.PlayersList);
         
+        var stopwatch = Stopwatch.StartNew();
+        
         for (var i = 0; i < 10000; i++)
         {
             // server.GetPlayer("OldMiner"); //4,943 мс
-            server.PlayersList.Find(x => x.Login == "OldMiner"); // 5,3594 мс
+            // server.PlayersList.Find(x => x.Login == "OldMiner"); // 5,3594 мс
         }
 
         stopwatch.Stop();
@@ -94,8 +94,8 @@ public class Player(string login, int level = 1, int health = 10, bool isOnline 
 
 public class Server
 {
-    public List<Player> PlayersList { get;} = [];
-    public Dictionary<string, Player> PlayersDict { get;} = [];
+    public List<Player> PlayersList { get; } = [];
+    public Dictionary<string, Player> PlayersDict { get; } = [];
     public List<ServerRoom> Rooms { get;} = [];
     
     private readonly Random _rnd = new();
@@ -116,23 +116,24 @@ public class Server
 
     public void ConnectPlayer()
     {
-        Player pl;
+        Player player;
         while (true)
         {
-            pl = new($"User{_rnd.Next(1, 10000):D5}", _rnd.Next(1, 101),
+            player = new($"User{_rnd.Next(1, 10000):D5}", _rnd.Next(1, 101),
                 _rnd.Next(10, 10000), true);
-            if (!PlayersDict.ContainsKey(pl.Login)) break;
+            if (!PlayersDict.ContainsKey(player.Login))
+            {
+                break;
+            }
         }
         
-        PlayersList.Add(pl);
-        PlayersDict.Add(pl.Login, pl);
+        PlayersList.Add(player);
+        PlayersDict.Add(player.Login, player);
     }
 
     public void DisconnectPlayer(Player player)
     {
-        if (!PlayersDict.TryGetValue(player.Login, out var value))
-            throw new ArgumentException($"Player {player.Login} isn't connected");
-        value.ChangeOnlineStatus(false);
+        DisconnectPlayer(player.Login);
     }
     
     public void DisconnectPlayer(string login)
@@ -239,7 +240,6 @@ public class Server
 public class FileReader
 {
     public List<Player> PlayersList { get;} = [];
-    public Dictionary<string, Player> PlayersDict { get;} = [];
 
     public FileReader(string filePath)
     {
@@ -254,7 +254,6 @@ public class FileReader
                     int.Parse(split[2]),
                     Convert.ToBoolean(split[3]));
                 PlayersList.Add(player);
-                PlayersDict.Add(player.Login, player);
             }
             catch (Exception e)
             {
@@ -282,6 +281,12 @@ public class ServerRoom
     {
         if (CurrentServer.PlayersDict.TryGetValue(player.Login, out var value))
         {
+            var currentRoom = player.CurrentRoom;
+            if (currentRoom != null && currentRoom != this)
+            {
+                currentRoom.DisconnectPlayer(player);
+            }
+            
             if (PlayersDict.TryAdd(player.Login, value))
             {
                 PlayersList.Add(value);
@@ -300,6 +305,10 @@ public class ServerRoom
 
     public void DisconnectPlayer(Player player)
     {
+        
+        if (!PlayersDict.ContainsKey(player.Login)) 
+            throw new InvalidOperationException($"Player {player.Login} isn't connected to this ServerRoom");
+        
         try
         {
             PlayersDict.Remove(player.Login);

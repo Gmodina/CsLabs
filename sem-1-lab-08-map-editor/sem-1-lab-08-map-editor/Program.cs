@@ -16,19 +16,23 @@ public class Program
         
         Map map = new Map(mapFile);
         
-        map.CreateNewMap(5, 5, "map2.txt"); //создание новой карты
+        map.CreateNewMap(10, 10, "map2.txt");
         
-        map.RewriteCell(new Position(3, 1), CellType.Water); //изменение типа отдельных клеток
+        map.RewriteCell(new Position(3, 1), CellType.Water);
         Console.Clear();
-        map.PlacePlayer(new Position(1,2));//размещение игрока на карте
-        map.SaveState();//сохранение текущего состояния локально
-        map.MovePlayer(new Position(2,2));//перемещение игрока по карте
-        map.PrintMap();//отображение карты в консоли
-        map.SaveMap("map3.txt");//сохранение текущего состояния карты в файл
-        map.ScanMap(File.ReadAllLines("map3.txt"));//восстановление ранее сохранённого состояния из файла
+        
+        //Это нормально, что тут программа может упасть, мы же случайно генерируем карту,
+        //а игрока в конкретное место ставим. Метод просто для демонстрации
+        map.PlacePlayer(new Position(1,2));
+        
+        map.SaveState();
+        map.MovePlayer(new Position(2,2));
         map.PrintMap();
-        map.LoadState(0);//восстановление состояний локально
-
+        map.SaveMap("map3.txt");
+        map.ScanMap(File.ReadAllLines("map3.txt"));
+        map.PrintMap();
+        map.LoadState(0);
+        
         var map2 = new Map(13, 12, "mapp14.txt");
         map2.PrintMap();
     }
@@ -43,7 +47,7 @@ public class Map
     private string[] _mapFile;
     public int MapWidth;
     public int MapHeight;
-    private int _currentId = 0;
+    private int _currentId;
     private List<State> _states = [];
 
     public Map(string[] mapFile)
@@ -66,12 +70,17 @@ public class Map
     
     public void CreateNewMap(int width, int height, string newMapPath)
     {
-        StringBuilder map = new StringBuilder();
+        if (width < 2 || height < 2)
+        {
+            throw new ArgumentException("width and height must be \"2\" or greater");
+        }
         
-        map.AppendLine($"{width}|{height}");
+        var sb = new StringBuilder();
         
-        string cover = new string('#', width);
-        map.AppendLine(cover);
+        sb.AppendLine($"{width}|{height}");
+        
+        var cover = new string('#', width);
+        sb.AppendLine(cover);
         
         for (int h = 0; h < height-2; h++)
         {
@@ -84,12 +93,12 @@ public class Map
             }
 
             string line = new string(chars);
-            map.AppendLine(line);
+            sb.AppendLine(line);
         }
         
-        if (height>1) map.AppendLine(cover);
+        if (height>1) sb.AppendLine(cover);
         
-        File.WriteAllText(newMapPath, map.ToString());
+        File.WriteAllText(newMapPath, sb.ToString());
 
         try
         {
@@ -126,6 +135,11 @@ public class Map
     public void ScanMap(string[] mapFile)
     {
         if (mapFile.Length <= 0) throw new ArgumentException("Map file is empty");
+        
+        var newCells = new List<Cell>();
+        
+        var measurements = mapFile[0].Split('|');
+        
         for (int h = 0; h < mapFile.Length; h++)
         {
             for (int w = 0; w < mapFile[h].Length; w++)
@@ -134,23 +148,32 @@ public class Map
                 switch (mapFile[h][w])
                 {
                     case '#':
-                        _cells.Add(new Cell(pos, CellType.Wall));
+                        newCells.Add(new Cell(pos, CellType.Wall));
                         break;
                     case '.':
-                        _cells.Add(new Cell(pos, CellType.Ground));
+                        newCells.Add(new Cell(pos, CellType.Ground));
                         break;
                     case 'W':
-                        _cells.Add(new Cell(pos, CellType.Water));
+                        newCells.Add(new Cell(pos, CellType.Water));
                         break;
                     case 'P':
-                        _cells.Add(new Cell(pos, CellType.Player));
+                        newCells.Add(new Cell(pos, CellType.Player));
                         _player.Position = pos;
                         break;
                 }
             }
         }
-        MapHeight = mapFile.Length-1;
-        MapWidth = mapFile[1].Length;
+        var currentHeight = mapFile.Length-1;
+        var currentWidth = mapFile[1].Length;
+        
+        if (currentHeight != Convert.ToInt32(measurements[1]) || currentWidth != Convert.ToInt32(measurements[0]))
+        {
+            throw new InvalidOperationException("Invalid map height/width");
+        }
+        
+        MapHeight = currentHeight;
+        MapWidth = currentWidth;
+        _cells = newCells;
     }
 
     private Cell GetCell(Position pos)
@@ -213,7 +236,8 @@ public class Map
 
     public void SaveState()
     {
-        var state = new State(_currentId, _cells, _player);
+        var newCells = new List<Cell>(_cells);
+        var state = new State(_currentId, newCells, _player);
         _states.Add(state);
         _currentId++;
     }
@@ -221,7 +245,7 @@ public class Map
     public void LoadState(int id)
     {
         if (_states.Count <= id) return;
-        _cells = _states[id].Cells;
+        _cells = [.. _states[id].Cells];
         _player = _states[id].Player;
     }
 

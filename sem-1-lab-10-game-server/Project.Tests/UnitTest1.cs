@@ -479,13 +479,7 @@ public class ServerRoomTests
         Assert.That(_room.PlayersDict, Is.Empty);
         Assert.That(_player.CurrentRoom, Is.Null);
     }
-
-    [Test]
-    public void DisconnectPlayer_NotInRoom_DoesNotThrowAndClearsRoom()
-    {
-        Assert.DoesNotThrow(() => _room.DisconnectPlayer(_player));
-        Assert.That(_player.CurrentRoom, Is.Null);
-    }
+    
 
     [Test]
     public void PlayersToString_ContainsPlayerInfo()
@@ -498,20 +492,25 @@ public class ServerRoomTests
     }
 
     [Test]
-    [Ignore("Выявляет потенциальный баг: DisconnectPlayer в чужой комнате обнуляет CurrentRoom, не удаляя игрока из реальной комнаты")]
     public void DisconnectPlayer_FromWrongRoom_ShouldNotAffectPlayer()
     {
         var room2 = new ServerRoom(_server);
         room2.ConnectPlayer(_player);
 
-        _room.DisconnectPlayer(_player);
+        try
+        {
+            _room.DisconnectPlayer(_player);
+        }
+        catch
+        {
+            // ignored
+        }
 
         Assert.That(_player.CurrentRoom, Is.SameAs(room2));
         Assert.That(room2.PlayersList, Contains.Item(_player));
     }
 
     [Test]
-    [Ignore("Выявляет потенциальный баг: ConnectPlayer в другую комнату не удаляет игрока из старой комнаты")]
     public void ConnectPlayer_AlreadyInAnotherRoom_ShouldMoveOrThrow()
     {
         var room2 = new ServerRoom(_server);
@@ -557,11 +556,10 @@ public class FileReaderTests
         var reader = new FileReader(path);
 
         Assert.That(reader.PlayersList, Has.Count.EqualTo(2));
-        Assert.That(reader.PlayersDict, Has.Count.EqualTo(2));
-        Assert.That(reader.PlayersDict["A"].Level, Is.EqualTo(1));
-        Assert.That(reader.PlayersDict["A"].Health, Is.EqualTo(10));
-        Assert.That(reader.PlayersDict["A"].IsOnline, Is.False);
-        Assert.That(reader.PlayersDict["B"].IsOnline, Is.True);
+        Assert.That(reader.PlayersList[0].Level, Is.EqualTo(1));
+        Assert.That(reader.PlayersList[0].Health, Is.EqualTo(10));
+        Assert.That(reader.PlayersList[0].IsOnline, Is.False);
+        Assert.That(reader.PlayersList[1].IsOnline, Is.True);
     }
 
     [Test]
@@ -572,7 +570,6 @@ public class FileReaderTests
         var reader = new FileReader(path);
 
         Assert.That(reader.PlayersList, Is.Empty);
-        Assert.That(reader.PlayersDict, Is.Empty);
     }
 
     [Test]
@@ -587,33 +584,8 @@ public class FileReaderTests
         var reader = new FileReader(path);
 
         Assert.That(reader.PlayersList, Has.Count.EqualTo(1));
-        Assert.That(reader.PlayersDict, Has.Count.EqualTo(1));
-        Assert.That(reader.PlayersDict.ContainsKey("A"), Is.True);
     }
-
-    [Test]
-    public void Constructor_DuplicateLogin_CurrentBehavior()
-    {
-        var path = CreateTempFile("A|1|10|false\nA|2|20|true");
-
-        var reader = new FileReader(path);
-
-        // Текущее поведение: дубликат попадает в PlayersList, но не в PlayersDict.
-        Assert.That(reader.PlayersList, Has.Count.EqualTo(2));
-        Assert.That(reader.PlayersDict, Has.Count.EqualTo(1));
-        Assert.That(reader.PlayersDict["A"].Level, Is.EqualTo(1));
-    }
-
-    [Test]
-    [Ignore("Выявляет потенциальный баг: при дубликате логина игрок остаётся в PlayersList, но отсутствует в PlayersDict")]
-    public void Constructor_DuplicateLogin_CollectionsShouldBeConsistent()
-    {
-        var path = CreateTempFile("A|1|10|false\nA|2|20|true");
-
-        var reader = new FileReader(path);
-
-        Assert.That(reader.PlayersList.Count, Is.EqualTo(reader.PlayersDict.Count));
-    }
+    
 
     [Test]
     public void Constructor_FileNotFound_Throws()
