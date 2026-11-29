@@ -5,6 +5,8 @@ namespace Project.Tests;
 [TestFixture]
 public class PlayerTests
 {
+    // ---------- Конструкторы ----------
+
     [Test]
     public void Constructor_ValidArguments_SetsProperties()
     {
@@ -12,7 +14,7 @@ public class PlayerTests
 
         Assert.That(player.Name, Is.EqualTo("Seryoga"));
         Assert.That(player.MaxHealth, Is.EqualTo(1000f));
-        Assert.That(player.Health, Is.EqualTo(1000f)); 
+        Assert.That(player.Health, Is.EqualTo(1000f));
         Assert.That(player.Gold, Is.EqualTo(100f));
         Assert.That(player.Power, Is.EqualTo(1));
         Assert.That(player.Defense, Is.EqualTo(1));
@@ -21,7 +23,6 @@ public class PlayerTests
         Assert.That(player.Level, Is.EqualTo(1u));
         Assert.That(player.Xp, Is.EqualTo(0u));
         Assert.That(player.Class, Is.EqualTo(CharacterClass.Warrior));
-        Assert.That(player.Inventory, Is.Empty);
     }
 
     [TestCase(null)]
@@ -39,14 +40,50 @@ public class PlayerTests
     }
 
     [Test]
+    public void FullConstructor_SetsAllProperties()
+    {
+        var player = new Player("Aria", CharacterClass.Mage, 500f, 3u, 250f, 42u, 10, 5, 75);
+
+        Assert.That(player.Name, Is.EqualTo("Aria"));
+        Assert.That(player.Class, Is.EqualTo(CharacterClass.Mage));
+        Assert.That(player.MaxHealth, Is.EqualTo(500f));
+        Assert.That(player.Health, Is.EqualTo(500f));
+        Assert.That(player.Level, Is.EqualTo(3u));
+        Assert.That(player.Gold, Is.EqualTo(250f));
+        Assert.That(player.Xp, Is.EqualTo(42u));
+        Assert.That(player.Power, Is.EqualTo(10));
+        Assert.That(player.Defense, Is.EqualTo(5));
+        Assert.That(player.Mana, Is.EqualTo(75f));
+        // MaxMana в этом конструкторе не задаётся — остаётся дефолтным
+        Assert.That(player.MaxMana, Is.EqualTo(100f));
+    }
+
+    [Test]
+    public void FullConstructor_NegativeMaxHealth_ThrowsArgumentException()
+    {
+        Assert.Throws<ArgumentException>(() =>
+            new Player("Aria", CharacterClass.Mage, -1f, 1u, 10f, 0u, 1, 1, 100));
+    }
+
+    [TestCase(null)]
+    [TestCase("")]
+    [TestCase(" ")]
+    public void FullConstructor_InvalidName_ThrowsArgumentException(string? name)
+    {
+        Assert.Throws<ArgumentException>(() =>
+            new Player(name!, CharacterClass.Mage, 100f, 1u, 10f, 0u, 1, 1, 100));
+    }
+
+    // ---------- TakeDamage / RestoreHealth ----------
+
+    [Test]
     public void TakeDamage_ReducesHealthByDamageMinusDefense()
     {
         var player = new Player("Test", 1000f);
 
         player.TakeDamage(100f);
 
-        // 1000 - (100 - 1) = 901
-        Assert.That(player.Health, Is.EqualTo(901f));
+        Assert.That(player.Health, Is.EqualTo(901f)); // 1000 - (100 - 1)
     }
 
     [Test]
@@ -72,7 +109,7 @@ public class PlayerTests
         var player = new Player("Test", 1000f);
         player.TakeDamage(500f); // 1000 - 499 = 501
 
-        player.RestoreHealth(250f); // 501 + 250 = 751
+        player.RestoreHealth(250f);
 
         Assert.That(player.Health, Is.EqualTo(751f));
     }
@@ -81,7 +118,7 @@ public class PlayerTests
     public void RestoreHealth_ClampsToMaxHealth()
     {
         var player = new Player("Test", 1000f);
-        player.TakeDamage(500f); // Health = 501
+        player.TakeDamage(500f);
 
         player.RestoreHealth(2000f);
 
@@ -94,6 +131,8 @@ public class PlayerTests
         var player = new Player("Test", 100f);
         Assert.Throws<ArgumentException>(() => player.RestoreHealth(-1f));
     }
+
+    // ---------- AddXp ----------
 
     [Test]
     public void AddXp_IncreasesXpWithoutLevelUp()
@@ -130,6 +169,20 @@ public class PlayerTests
     }
 
     [Test]
+    public void AddXp_FromFullConstructor_AccumulatesFromExistingXp()
+    {
+        // Проверяем, что используется поле Xp, а не параметр
+        var player = new Player("Test", CharacterClass.Warrior, 100f, 1u, 10f, 100u, 1, 1, 100);
+
+        player.AddXp(10); // 100 + 10 = 110 >= 104 → level up
+
+        Assert.That(player.Level, Is.EqualTo(2u));
+        Assert.That(player.Xp, Is.EqualTo(6u)); // 110 - 104
+    }
+
+    // ---------- Gold ----------
+
+    [Test]
     public void AddGold_IncreasesGold()
     {
         var player = new Player("Test", 100f);
@@ -157,13 +210,22 @@ public class PlayerTests
     }
 
     [Test]
-    public void SpendGold_ClampsToZero()
+    public void SpendGold_ExactAmount_ZeroesGold()
     {
         var player = new Player("Test", 100f);
 
-        player.SpendGold(1000);
+        player.SpendGold(100);
 
         Assert.That(player.Gold, Is.EqualTo(0f));
+    }
+
+    [Test]
+    public void SpendGold_MoreThanHave_ThrowsInvalidOperationException()
+    {
+        var player = new Player("Test", 100f);
+
+        Assert.Throws<InvalidOperationException>(() => player.SpendGold(1000));
+        Assert.That(player.Gold, Is.EqualTo(100f)); // состояние не изменилось
     }
 
     [Test]
@@ -172,6 +234,8 @@ public class PlayerTests
         var player = new Player("Test", 100f);
         Assert.Throws<ArgumentException>(() => player.SpendGold(-1));
     }
+
+    // ---------- Power / Defense / Class ----------
 
     [Test]
     public void ChangePower_IncreasesPower()
@@ -210,7 +274,7 @@ public class PlayerTests
 
         player.ChangeDefense(-200);
 
-        Assert.That(player.Defense, Is.EqualTo(-100)); // max(-199, -100)
+        Assert.That(player.Defense, Is.EqualTo(-100));
     }
 
     [Test]
@@ -222,6 +286,8 @@ public class PlayerTests
 
         Assert.That(player.Class, Is.EqualTo(CharacterClass.Mage));
     }
+
+    // ---------- Mana ----------
 
     [Test]
     public void SpendMana_ReducesMana()
@@ -254,7 +320,7 @@ public class PlayerTests
     public void RestoreMana_IncreasesMana()
     {
         var player = new Player("Test", 100f);
-        player.SpendMana(50f); // Mana = 50
+        player.SpendMana(50f);
 
         player.RestoreMana(30f);
 
@@ -265,7 +331,7 @@ public class PlayerTests
     public void RestoreMana_ClampsToMaxMana()
     {
         var player = new Player("Test", 100f);
-        player.SpendMana(50f); // Mana = 50
+        player.SpendMana(50f);
 
         player.RestoreMana(1000f);
 
@@ -299,6 +365,8 @@ public class PlayerTests
         Assert.That(player.MaxMana, Is.EqualTo(0f));
     }
 
+    // ---------- Inventory (проверяем через StatsToString) ----------
+
     [Test]
     public void AddItem_AddsItemToInventory()
     {
@@ -306,7 +374,19 @@ public class PlayerTests
 
         player.AddItem("Sword");
 
-        Assert.That(player.Inventory, Contains.Item("Sword"));
+        Assert.That(player.StatsToString(), Does.Contain("Sword"));
+    }
+
+    [Test]
+    public void AddItem_MultipleTimes_KeepsDuplicates()
+    {
+        var player = new Player("Test", 100f);
+        player.AddItem("Sword");
+        player.AddItem("Sword");
+
+        var stats = player.StatsToString();
+        var count = stats.Split("Sword").Length - 1;
+        Assert.That(count, Is.EqualTo(2));
     }
 
     [TestCase(null)]
@@ -326,7 +406,7 @@ public class PlayerTests
 
         player.RemoveItem("Sword");
 
-        Assert.That(player.Inventory, Is.Empty);
+        Assert.That(player.StatsToString(), Does.Not.Contain("Sword"));
     }
 
     [Test]
@@ -346,28 +426,19 @@ public class PlayerTests
         Assert.Throws<InvalidOperationException>(() => player.RemoveItem(item!));
     }
 
+    // ---------- StatsToString ----------
+
     [Test]
-    public void ShowStats_PrintsAllStats()
+    public void StatsToString_ReturnsAllStats()
     {
         var player = new Player("Seryoga", 1000f);
         player.AddItem("Sword");
 
-        var originalOut = Console.Out;
-        using var sw = new StringWriter();
-        Console.SetOut(sw);
-        try
-        {
-            player.ShowStats();
-        }
-        finally
-        {
-            Console.SetOut(originalOut);
-        }
+        var output = player.StatsToString();
 
-        var output = sw.ToString();
         Assert.That(output, Does.Contain("Name: Seryoga"));
         Assert.That(output, Does.Contain("Class: Warrior"));
-        Assert.That(output, Does.Contain("Health: 1000")); 
+        Assert.That(output, Does.Contain("Health: 1000"));
         Assert.That(output, Does.Contain("MaxHealth: 1000"));
         Assert.That(output, Does.Contain("Gold: 100"));
         Assert.That(output, Does.Contain("Mana: 100"));
@@ -378,5 +449,24 @@ public class PlayerTests
         Assert.That(output, Does.Contain("Defense: 1"));
         Assert.That(output, Does.Contain("Inventory:"));
         Assert.That(output, Does.Contain("Sword"));
+    }
+
+    [Test]
+    public void StatsToString_WithFullConstructorPlayer_FormatsCorrectly()
+    {
+        var player = new Player("Aria", CharacterClass.Mage, 500f, 3u, 250f, 42u, 10, 5, 75);
+
+        var output = player.StatsToString();
+
+        Assert.That(output, Does.Contain("Name: Aria"));
+        Assert.That(output, Does.Contain("Class: Mage"));
+        Assert.That(output, Does.Contain("Health: 500"));
+        Assert.That(output, Does.Contain("MaxHealth: 500"));
+        Assert.That(output, Does.Contain("Gold: 250"));
+        Assert.That(output, Does.Contain("Level: 3"));
+        Assert.That(output, Does.Contain("Xp: 42"));
+        Assert.That(output, Does.Contain("Power: 10"));
+        Assert.That(output, Does.Contain("Defense: 5"));
+        Assert.That(output, Does.Contain("Mana: 75"));
     }
 }
