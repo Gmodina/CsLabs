@@ -121,16 +121,12 @@ namespace Project.Tests
         }
 
         [Test]
-        public void CreateNewMap_HeightOne_OnlyTopWall()
+        public void CreateNewMap_HeightOne_Throws()
         {
             var map = new Map(new[] { "5|5", "#####" });
             var path = TempFile("out.txt");
-
-            map.CreateNewMap(5, 1, path);
-
-            var lines = File.ReadAllLines(path);
-            Assert.That(lines.Length, Is.EqualTo(2));
-            Assert.That(lines[1], Is.EqualTo("#####"));
+            
+            Assert.That(() => map.CreateNewMap(5, 1, path), Throws.ArgumentException);
         }
 
         // ======================== RewriteCell ========================
