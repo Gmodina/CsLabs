@@ -1,0 +1,22 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "sem-1-lab-12-game-world", "sem-1-lab-12-game-world\sem-1-lab-12-game-world.csproj", "{438AF091-8B23-4456-966B-BE5F02171AF2}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Project.Tests", "Project.Tests\Project.Tests.csproj", "{D6DCBC38-FDFF-4190-85A5-73DC55947F04}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{438AF091-8B23-4456-966B-BE5F02171AF2}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{438AF091-8B23-4456-966B-BE5F02171AF2}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{438AF091-8B23-4456-966B-BE5F02171AF2}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{438AF091-8B23-4456-966B-BE5F02171AF2}.Release|Any CPU.Build.0 = Release|Any CPU
+		{D6DCBC38-FDFF-4190-85A5-73DC55947F04}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D6DCBC38-FDFF-4190-85A5-73DC55947F04}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D6DCBC38-FDFF-4190-85A5-73DC55947F04}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D6DCBC38-FDFF-4190-85A5-73DC55947F04}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal
