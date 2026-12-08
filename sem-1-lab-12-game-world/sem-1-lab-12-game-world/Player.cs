@@ -9,7 +9,7 @@ public class Player(int x, int y)
 
     public void TakeDamage(int amount)
     {
-        if (amount <= 0) throw new ArgumentOutOfRangeException(nameof(amount), "amount must be greater than or equal to 0");
+        if (amount <= 0) throw new ArgumentOutOfRangeException(nameof(amount), "amount must be greater than 0");
         Health = Math.Max(Health - amount, 0);
     }
 

@@ -16,9 +16,4 @@ public class Chest (int x, int y) : GameObject (x,y)
         MapSymbol = 'c';
         return $"Сундук ({X},{Y}) открыт";
     }
-    
-    public override string ToString()
-    {
-        return "Chest";
-    }
 }

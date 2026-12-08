@@ -34,9 +34,9 @@ public sealed class GameSession : IReplaySession
         return scenario;
     }
     
-    private (int, int) GetCoordinates()
+    private (int, int) GetNextCoordinates()
     {
-        var coordinates = _scenario[_currentStep];
+        var coordinates = _scenario[Math.Min(_currentStep,_scenario.Length - 1)];
         int x = coordinates[0];
         int y = coordinates[1];
         return (x, y);
@@ -44,20 +44,15 @@ public sealed class GameSession : IReplaySession
 
     public void Step()
     {
-        if (_currentStep > _totalSteps) return;
+        if (_currentStep >= _totalSteps) return;
         
-        var (x, y) = GetCoordinates();
+        var (x, y) = GetNextCoordinates();
 
         var currentTarget = World.FindAt(x, y);
-        if (currentTarget is null or Wall)
-        {
-            _log.AppendGameEvent(_currentStep+1, x, y, 
-                $"Невозможно взаимодействовать с ({currentTarget})", World.Player.Health);
-        }
-        else
-        {
-            _log.AppendGameEvent(_currentStep+1, x, y, currentTarget.Interact(_player), World.Player.Health);
-        }
+    
+        _log.AppendGameEvent(_currentStep+1, x, y,
+            currentTarget?.Interact(_player) ?? "Объект для взаимодействия отсутствует", World.Player.Health);
+        
         _currentStep++;
         
         if (_currentStep == _totalSteps)
@@ -72,14 +67,15 @@ public sealed class GameSession : IReplaySession
     {
         var mapRows = GenerateMapRows();
         
-        var (x, y) = GetCoordinates(); 
+        ReplayCell? lastTarget = _currentStep == 0 ? 
+            null : new ReplayCell(_scenario[_currentStep - 1][0], _scenario[_currentStep - 1][1]);
         
         var frame = new ReplayFrame(
             mapRows,
             World.Player.Health,
             _currentStep,
             _totalSteps,
-            new ReplayCell(x, y),
+            lastTarget,
             _log.ToString()
             );
         return frame;
@@ -96,7 +92,7 @@ public sealed class GameSession : IReplaySession
         {
             for (int x = 0; x < World.Width; x++)
             {
-                var obj = World._objects[x, y];
+                var obj = World.FindAt(x,y);
                 symbols[i] = obj?.MapSymbol ?? '.';
                 if (x == World.Player.X && y == World.Player.Y) symbols[i] = 'P';
                 i++;

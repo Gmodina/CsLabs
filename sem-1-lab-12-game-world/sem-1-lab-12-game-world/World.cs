@@ -6,7 +6,7 @@ public static class World
     public static int Width { get; private set; }
     public static int Height { get; private set; }
 
-    public static GameObject?[,] _objects { get; private set; }
+    private static GameObject?[,] _objects;
     public static Player Player { get; private set; }
     
     public static void Load(string path)
@@ -45,6 +45,9 @@ public static class World
                     case 'F':
                         tempObjects[w, h-1] = new Campfire(w,h-1);
                         break;
+                    case 'T':
+                        tempObjects[w, h-1] = new Trap(w,h-1);
+                        break; 
                 }
             }
         }

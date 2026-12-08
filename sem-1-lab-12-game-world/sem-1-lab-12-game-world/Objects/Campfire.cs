@@ -6,12 +6,9 @@ public class Campfire (int x, int y) : GameObject (x,y)
 
     public override string Interact(Player player)
     {
+        var oldHealth = player.Health;
         player.Heal(5);
-        return "Получил исцеление на костре: 5";
-    }
-
-    public override string ToString()
-    {
-        return "Campfire";
+        var newHealth = player.Health;
+        return $"Получил исцеление на костре: {newHealth - oldHealth}";
     }
 }

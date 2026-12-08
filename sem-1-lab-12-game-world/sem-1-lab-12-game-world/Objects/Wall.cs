@@ -6,11 +6,6 @@ public class Wall (int x, int y) : GameObject (x, y)
 
     public override string Interact(Player player)
     {
-        return "Упёрся в стену!";
-    }
-    
-    public override string ToString()
-    {
-        return "Wall";
+        return "Объект для взаимодействия отсутствует";
     }
 }

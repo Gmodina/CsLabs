@@ -3,7 +3,7 @@
 public class Trap (int x, int y) : GameObject (x,y)
 {
     public override char MapSymbol { get; protected set; } = 'T';
-    private bool _isTriggered = false;
+    private bool _isTriggered;
 
     public override string Interact(Player player)
     {
@@ -14,11 +14,7 @@ public class Trap (int x, int y) : GameObject (x,y)
 
         MapSymbol = 't';
         player.TakeDamage(15);
+        _isTriggered = true;
         return "Получил 15 урона от ловушки";
-    }
-    
-    public override string ToString()
-    {
-        return "Trap";
     }
 }
