@@ -9,9 +9,13 @@ public class Program
         var sergey = new Player("Seryoga", 1000.0f);
         
         var line = File.ReadAllLines("character.txt")[0].Split('|');
-        var aria = new Player(line[0], CharacterClass.Mage, (float)Convert.ToDouble(line[2]),
-            Convert.ToUInt32(line[3]), (float)Convert.ToDouble(line[4]), Convert.ToUInt32(line[5]),
-            Convert.ToInt32(line[6]), Convert.ToInt32(line[7]), 100);
+        var aria = new Player(line[0], Enum.Parse<CharacterClass>(line[1]),
+            (float)Convert.ToDouble(line[2]),
+            Convert.ToUInt32(line[3]),
+            (float)Convert.ToDouble(line[5]),
+            Convert.ToUInt32(line[4]),
+            Convert.ToInt32(line[6]),
+            Convert.ToInt32(line[7]), 100);
         
         sergey.SpendGold(100);
         sergey.AddItem("Sword");
@@ -45,28 +49,22 @@ public class Player
         {
             throw new ArgumentException("Value name can't be null");
         }
-        if (maxHealth < 0)
+        if (maxHealth is < 0 or float.NaN)
         {
-            throw new ArgumentException("Value maxHealth can't be negative");
+            throw new ArgumentException("Value maxHealth can't be negative or NaN");
         }
         Name = name;
         MaxHealth = maxHealth;
         Health = maxHealth;
     }
     
-    public Player(string name, CharacterClass cClass, float maxHealth, uint level, float gold, uint xp, int power, int defense, int mana)
+    public Player(string name, CharacterClass cClass, float maxHealth, uint level, float gold,
+        uint xp, int power, int defense, int mana): this(name, maxHealth)
     {
-        if (name is " " or "" or null)
-        {
-            throw new ArgumentException("Value name can't be null");
-        }
-        if (maxHealth < 0)
-        {
-            throw new ArgumentException("Value maxHealth can't be negative");
-        }
-        Name = name;
+        if (gold is < 0 or float.NaN)
+            throw new ArgumentException("Value gold can't be negative or NaN");
+        
         Class = cClass;
-        MaxHealth = maxHealth;
         Health = maxHealth;
         Level = level;
         Gold = gold;
@@ -91,7 +89,7 @@ public class Player
 
     public void RestoreHealth(float health)
     {
-        if (health < 0)
+        if (health is < 0 or float.NaN)
         {
             throw new ArgumentException("Value can't be negative");
         }
@@ -100,13 +98,26 @@ public class Player
 
     public void AddXp(uint xp)
     {
-        Xp += xp;
-        uint levelCap = (uint)Math.Pow(4, Level) + 100;
-        if (Xp >= levelCap)
+        var newXp = (ulong)Xp + xp;
+        
+        double capDouble = Math.Pow(4, Level) + 100;
+        ulong levelCap = double.IsInfinity(capDouble) || capDouble >= ulong.MaxValue
+            ? ulong.MaxValue : (ulong)capDouble;
+
+        var newLevel = (ulong)Level;
+        var xpAfter = newXp;
+
+        if (xpAfter >= levelCap)
         {
-            Xp -= levelCap;
-            Level++;
+            xpAfter -= levelCap;
+            if (newLevel == uint.MaxValue) throw new InvalidOperationException("Level overflow");
+            newLevel++;
         }
+
+        if (xpAfter > uint.MaxValue) throw new InvalidOperationException("Xp overflow");
+
+        Xp = (uint)xpAfter;
+        Level = (uint)newLevel;
     }
 
     public void AddGold(int gold)
@@ -142,14 +153,11 @@ public class Player
         Defense = Math.Max(Defense + defense, Convert.ToInt32(-MaxHealth));
     }
 
-    public void ChangeClass(CharacterClass newClass)
-    {
-        Class = newClass;
-    }
+    public void ChangeClass(CharacterClass newClass) => Class = newClass;
     
     public void SpendMana(float mana)
     {
-        if (mana < 0)
+        if (mana is < 0 or float.NaN)
         {
             throw new ArgumentException("Value can't be negative");
         }
@@ -158,7 +166,7 @@ public class Player
 
     public void RestoreMana(float mana)
     {
-        if (mana < 0)
+        if (mana is < 0 or float.NaN)
         {
             throw new ArgumentException("Value can't be negative");
         }
@@ -172,7 +180,7 @@ public class Player
 
     public void AddItem(string item)
     {
-        if (item is " " or "" or null)
+        if (string.IsNullOrWhiteSpace(item))
         {
             throw new InvalidOperationException("Value item can't be null");
         }
@@ -181,7 +189,7 @@ public class Player
 
     public void RemoveItem(string item)
     {
-        if (item is " " or "" or null)
+        if (string.IsNullOrWhiteSpace(item))
         {
             throw new InvalidOperationException("Value item can't be null");
         }

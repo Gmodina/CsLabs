@@ -10,17 +10,17 @@ public class Program
         var server = new Server();
         var sergey = new Player("Seryoga");
         var reader = new FileReader("players.csv");
-        
+
         server.ConnectPlayer();
         server.ConnectPlayer();
         server.ConnectPlayer();
         server.ConnectPlayer(sergey);
-        server.ConnectPlayers(reader.PlayersList);
-        
+        server.ConnectPlayers(reader.PlayersList as List<Player>);
+
         Console.WriteLine(server.GetAllPlayers());
-        
-        // MeasureTheTime();
-        
+
+        MeasureTheTime();
+
         server.CreateRoom();
         Console.WriteLine(server.RoomsToString());
         server.Rooms[0].ConnectPlayer(sergey);
@@ -34,20 +34,22 @@ public class Program
     private static void MeasureTheTime()
     {
         var server = new Server();
-        var fr = new FileReader("players.csv");
-        server.ConnectPlayers(fr.PlayersList);
-        
-        var stopwatch = Stopwatch.StartNew();
-        
-        for (var i = 0; i < 10000; i++)
-        {
-            // server.GetPlayer("OldMiner"); //4,943 мс
-            // server.PlayersList.Find(x => x.Login == "OldMiner"); // 5,3594 мс
-        }
+        var path = Path.Combine(AppContext.BaseDirectory, "players.csv");
+        var reader = new FileReader(path);
+        server.ConnectPlayers(reader.PlayersList as List<Player>);
 
-        stopwatch.Stop();
+        var stopwatchList = Stopwatch.StartNew();
+        for (var i = 0; i < 10_000; i++)
+            _ = server.PlayersList.FirstOrDefault(p => p.Login == "OldMiner");
+        stopwatchList.Stop();
 
-        Console.WriteLine($"Время поиска: {stopwatch.Elapsed.TotalMilliseconds} мс");
+        var stopwatchDict = Stopwatch.StartNew();
+        for (var i = 0; i < 10_000; i++)
+            _ = server.GetPlayer("OldMiner");
+        stopwatchDict.Stop();
+
+        Console.WriteLine($"Поиск по списку:  {stopwatchList.Elapsed.TotalMilliseconds} мс");
+        Console.WriteLine($"Поиск по словарю: {stopwatchDict.Elapsed.TotalMilliseconds} мс");
     }
 }
 
@@ -94,23 +96,27 @@ public class Player(string login, int level = 1, int health = 10, bool isOnline 
 
 public class Server
 {
-    public List<Player> PlayersList { get; } = [];
-    public Dictionary<string, Player> PlayersDict { get; } = [];
-    public List<ServerRoom> Rooms { get;} = [];
+    private readonly List<Player> _playersList = [];
+    private readonly Dictionary<string, Player> _playersDict = [];
+    private readonly List<ServerRoom> _rooms = [];
+
+    public IReadOnlyList<Player> PlayersList => _playersList;
+    public IReadOnlyDictionary<string, Player> PlayersDict => _playersDict;
+    public IReadOnlyList<ServerRoom> Rooms => _rooms;
     
     private readonly Random _rnd = new();
 
     public void ConnectPlayer(Player player)
     {
-        if (PlayersDict.TryGetValue(player.Login, out var value))
+        if (_playersDict.TryGetValue(player.Login, out var value))
         {
             value.ChangeOnlineStatus(true);
         }
         else
         {
             player.ChangeOnlineStatus(true);
-            PlayersList.Add(player);
-            PlayersDict.Add(player.Login, player);
+            _playersList.Add(player);
+            _playersDict.Add(player.Login, player);
         }
     }
 
@@ -121,24 +127,22 @@ public class Server
         {
             player = new($"User{_rnd.Next(1, 10000):D5}", _rnd.Next(1, 101),
                 _rnd.Next(10, 10000), true);
-            if (!PlayersDict.ContainsKey(player.Login))
+            if (!_playersDict.ContainsKey(player.Login))
             {
                 break;
             }
         }
         
-        PlayersList.Add(player);
-        PlayersDict.Add(player.Login, player);
+        _playersList.Add(player);
+        _playersDict.Add(player.Login, player);
     }
 
-    public void DisconnectPlayer(Player player)
-    {
-        DisconnectPlayer(player.Login);
-    }
+    public void DisconnectPlayer(Player player) => DisconnectPlayer(player.Login);
+    
     
     public void DisconnectPlayer(string login)
     {
-        if (!PlayersDict.TryGetValue(login, out var value)) 
+        if (!_playersDict.TryGetValue(login, out var value)) 
             throw new ArgumentException($"Player {login} isn't connected");
         value.ChangeOnlineStatus(false);
     }
@@ -146,52 +150,51 @@ public class Server
     public string GetAllPlayers()
     {
         var sb = new StringBuilder();
-        PlayersList.ForEach(x => sb.AppendLine(x.ToString()));
+        _playersList.ForEach(x => sb.AppendLine(x.ToString()));
         return sb.ToString();
     }
 
     public Player GetPlayer(string login)
     {
-        if (!PlayersDict.TryGetValue(login, out var value)) 
+        if (!_playersDict.TryGetValue(login, out var value)) 
             throw new ArgumentException($"Player {login} isn't exist");
         return value;
     }
 
-    public enum CharacType
+    public enum CharacteristicType
     {
         Health, Level, IsOnline
     }
 
-    public void ChangePlayerCharac(string login, CharacType characType, int value)
+    public void ChangePlayerCharacteristic(string login, CharacteristicType characteristicType, int value)
     {
         var player = GetPlayer(login);
-        switch (characType)
+        switch (characteristicType)
         {
-            case CharacType.Health:
+            case CharacteristicType.Health:
                 player.ChangeHealth(value);
                 break;
-            case  CharacType.Level:
+            case  CharacteristicType.Level:
                 player.ChangeLevel(value);
                 break;
-            case CharacType.IsOnline:
+            case CharacteristicType.IsOnline:
                 player.ChangeOnlineStatus(value != 0);
                 break;
             default:
-                throw new ArgumentException($"Unknown char type: {characType}");
+                throw new ArgumentException($"Unknown char type: {characteristicType}");
         }
     }
 
-    public string PlayerToString(string login)
-    {
-        return !PlayersDict.TryGetValue(login, out var player) ?
-            throw new ArgumentException($"Player {login} isn't exist") : player.ToString();
-    }
+    public string PlayerToString(string login) => GetPlayer(login).ToString();
+    
 
     public void ConnectPlayers(List<Player> players)
     {
         foreach (var player in players)
         {
-            ConnectPlayer(player);
+            if (_playersDict.ContainsKey(player.Login)) continue;
+            _playersList.Add(player);
+            _playersDict.Add(player.Login, player);
         }
     }
 
@@ -204,7 +207,7 @@ public class Server
     {
         try
         {
-            Rooms.Add(room);
+            _rooms.Add(room);
         }
         catch(Exception e)
         {
@@ -216,8 +219,8 @@ public class Server
     {
         try
         {
-            player = PlayersDict[player.Login];
-            player.CurrentRoom.DisconnectPlayer(player);
+            player = _playersDict[player.Login];
+            player.CurrentRoom?.DisconnectPlayer(player);
             room.ConnectPlayer(player);
         }
         catch (Exception e)
@@ -229,7 +232,7 @@ public class Server
     public string RoomsToString()
     {
         StringBuilder sb = new();
-        foreach (var room in Rooms)
+        foreach (var room in _rooms)
         {
             sb.AppendLine($"id: {room.Id}");
         }
@@ -239,7 +242,8 @@ public class Server
 
 public class FileReader
 {
-    public List<Player> PlayersList { get;} = [];
+    private readonly List<Player> _playersList = [];
+    public IReadOnlyList<Player> PlayersList => _playersList;
 
     public FileReader(string filePath)
     {
@@ -253,7 +257,7 @@ public class FileReader
                     int.Parse(split[1]),
                     int.Parse(split[2]),
                     Convert.ToBoolean(split[3]));
-                PlayersList.Add(player);
+                _playersList.Add(player);
             }
             catch (Exception e)
             {
@@ -265,8 +269,12 @@ public class FileReader
 
 public class ServerRoom
 {
-    public List<Player> PlayersList { get;} = [];
-    public Dictionary<string, Player> PlayersDict { get;} = [];
+    private readonly List<Player> _playersList = [];
+    private readonly Dictionary<string, Player> _playersDict = [];
+    
+    public IReadOnlyList<Player> PlayersList => _playersList;
+    public IReadOnlyDictionary<string, Player> PlayersDict => _playersDict;
+    
     public string Id { get; }
     public Server CurrentServer { get; }
 
@@ -287,9 +295,9 @@ public class ServerRoom
                 currentRoom.DisconnectPlayer(player);
             }
             
-            if (PlayersDict.TryAdd(player.Login, value))
+            if (_playersDict.TryAdd(player.Login, value))
             {
-                PlayersList.Add(value);
+                _playersList.Add(value);
                 value.ChangeRoom(this);
             }
             else
@@ -306,13 +314,13 @@ public class ServerRoom
     public void DisconnectPlayer(Player player)
     {
         
-        if (!PlayersDict.ContainsKey(player.Login)) 
+        if (!_playersDict.ContainsKey(player.Login)) 
             throw new InvalidOperationException($"Player {player.Login} isn't connected to this ServerRoom");
         
         try
         {
-            PlayersDict.Remove(player.Login);
-            PlayersList.Remove(player);
+            _playersDict.Remove(player.Login);
+            _playersList.Remove(player);
         }
         catch (Exception e)
         {
@@ -324,7 +332,7 @@ public class ServerRoom
     public string PlayersToString()
     {
         StringBuilder sb = new();
-        PlayersList.ForEach(x => sb.AppendLine(x.ToString()));
+        _playersList.ForEach(x => sb.AppendLine(x.ToString()));
         return sb.ToString();
     }
 }

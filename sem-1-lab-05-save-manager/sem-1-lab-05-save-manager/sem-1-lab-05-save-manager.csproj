@@ -8,8 +8,20 @@
         <Nullable>enable</Nullable>
     </PropertyGroup>
 
-    <ItemGroup>
-      <PackageReference Include="Newtonsoft.Json" Version="14.0.1-beta2" />
-    </ItemGroup>
+	
+	<ItemGroup>
+	
+	<PackageReference Include="Newtonsoft.Json" Version="14.0.1-beta2" />
+
+	<None Include="..\index.json"
+        Link="index.json"
+        CopyToOutputDirectory="PreserveNewest"
+        CopyToPublishDirectory="PreserveNewest" />
+
+	<None Include="..\saves\**\*.json"
+        Link="saves\%(RecursiveDir)%(Filename)%(Extension)"
+        CopyToOutputDirectory="PreserveNewest"
+        CopyToPublishDirectory="PreserveNewest" />
+</ItemGroup>
 
 </Project>

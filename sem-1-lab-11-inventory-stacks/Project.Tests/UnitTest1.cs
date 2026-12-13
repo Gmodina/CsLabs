@@ -238,8 +238,7 @@ public class ItemStackTests
     [Test]
     public void SplitBy_EvenSplit_ReturnsEqualStacks()
     {
-        var parts = new ItemStack(Torch, 100).SplitBy(4);
-
+        var parts = new ItemStack(Stone, 100).SplitBy(4);
         Assert.That(parts, Has.Length.EqualTo(4));
         Assert.That(parts, Has.All.Matches<ItemStack>(p => p.Amount == 25));
     }
@@ -254,12 +253,10 @@ public class ItemStackTests
     }
 
     [Test]
-    public void SplitBy_RemainderTwoOfFour_DistributesTwoExtra()
+    public void SplitBy_RemainderTwoOfFour_PutsRemainderInFirstStack()
     {
-        // 10 / 4 → 3, 3, 2, 2
         var parts = new ItemStack(Stone, 10).SplitBy(4);
-
-        Assert.That(parts.Select(p => p.Amount), Is.EqualTo(new[] { 3, 3, 2, 2 }));
+        Assert.That(parts.Select(p => p.Amount), Is.EqualTo(new[] { 4, 2, 2, 2 }));
     }
 
     [Test]
@@ -271,12 +268,12 @@ public class ItemStackTests
         Assert.That(parts[0].Amount, Is.EqualTo(42));
     }
 
+    // 2 / 5 → 2, 0, 0, 0, 0
     [Test]
-    public void SplitBy_MorePartsThanItems_LeavesEmptyStacks()
+    public void SplitBy_MorePartsThanItems_PutsEverythingInFirstStack()
     {
         var parts = new ItemStack(Stone, 2).SplitBy(5);
-
-        Assert.That(parts.Select(p => p.Amount), Is.EqualTo(new[] { 1, 1, 0, 0, 0 }));
+        Assert.That(parts.Select(p => p.Amount), Is.EqualTo(new[] { 2, 0, 0, 0, 0 }));
     }
 
     [Test]

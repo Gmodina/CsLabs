@@ -10,19 +10,40 @@ public class Program
     private static readonly string LogPath = "manager_events.log";
     private static List<SaveEntry> _indexFile = LoadIndex(IndexPath);
     
+    private static readonly JsonSerializerSettings JsonSettings = new()
+    {
+        Formatting = Formatting.Indented,
+        DateFormatString = "yyyy-MM-ddTHH:mm:ss"
+    };
+    
     public static void Main()
     {
-        Directory.CreateDirectory("saves");
-        Directory.CreateDirectory("backups");
+        Directory.CreateDirectory(SavesDirectory);
+        Directory.CreateDirectory(BackupDirectory);
+
+        var loaded = LoadIndex(IndexPath);
+        if (loaded is null)
+        {
+            Console.WriteLine("Запуск остановлен из-за ошибки индекса.");
+            return;
+        }
+        _indexFile = loaded;
+
         while (true)
         {
             Console.Clear();
             PrintMenu(out var key);
-            if (key == ConsoleKey.D7)
+            if (key == ConsoleKey.D7) break;
+
+            try
             {
-                break;
+                HandlePressedKey(key, _indexFile, SavesDirectory, BackupDirectory, IndexPath);
             }
-            HandlePressedKey(key, _indexFile, SavesDirectory, BackupDirectory, IndexPath);
+            catch (Exception e)
+            {
+                Console.WriteLine($"Непредвиденная ошибка: {e.Message}");
+            }
+
             Console.Write("Нажмите любую клавишу для выхода в меню...");
             Console.ReadKey();
         }
@@ -50,49 +71,26 @@ public class Program
         public DateTime UpdatedAt { get; set; }
     }
 
-    public static List<SaveEntry> LoadIndex(string indexPath)
+    public static List<SaveEntry>? LoadIndex(string indexPath)
     {
-        List<SaveEntry> indexData = [];
-        
         try
         {
-            string file = File.ReadAllText(indexPath);
-            indexData = JsonConvert.DeserializeObject<List<SaveEntry>>(file);
+            var file = File.ReadAllText(indexPath);
+            return JsonConvert.DeserializeObject<List<SaveEntry>>(file) ?? [];
         }
-        catch
+        catch (Exception e)
         {
-            Console.WriteLine("Не удалось получить файл");
+            Console.WriteLine($"Не удалось загрузить индекс {indexPath}: {e.Message}");
+            return null;
         }
-
-        return indexData;
     }
 
     public static SaveData LoadSave(string savesDirectory, SaveEntry entry)
     {
-        SaveData save = new SaveData();
-
-        try
-        {
-            string pathToSave = $"{savesDirectory}\\{entry.File}";
-            string file = File.ReadAllText(pathToSave);
-            save = JsonConvert.DeserializeObject<SaveData>(file);
-            return save;
-        }
-        catch (FileNotFoundException)
-        {
-            Console.WriteLine("Указанный файл не найден");
-            throw;
-        }
-        catch (JsonReaderException)
-        {
-            Console.WriteLine("Не удалось прочитать файл");
-            throw;
-        }
-        catch (Exception e)
-        {
-            Console.WriteLine(e.Message);
-            throw;
-        }
+        var pathToSave = Path.Combine(savesDirectory, entry.File);
+        var file = File.ReadAllText(pathToSave);
+        return JsonConvert.DeserializeObject<SaveData>(file)
+               ?? throw new InvalidOperationException("Файл сохранения пуст или некорректен");
     }
 
     public static void PrintSave(SaveEntry entry, SaveData save)
@@ -135,16 +133,14 @@ public class Program
 
     public static void SaveGame(string savesDirectory, SaveEntry entry, SaveData save)
     {
-        string path = $"{savesDirectory}\\{entry.File}";
-        string file = JsonConvert.SerializeObject(save, Formatting.Indented);
-        
+        var path = Path.Combine(savesDirectory, entry.File);
+        var file = JsonConvert.SerializeObject(save, JsonSettings);
         File.WriteAllText(path, file);
     }
 
     public static void SaveIndex(string indexPath, List<SaveEntry> entries)
     {
-        string file = JsonConvert.SerializeObject(entries,  Formatting.Indented);
-        
+        var file = JsonConvert.SerializeObject(entries, JsonSettings);
         File.WriteAllText(indexPath, file);
     }
 
@@ -196,7 +192,7 @@ public class Program
         }
         
         entries.Remove(entry);
-        string newEntries = JsonConvert.SerializeObject(entries, Formatting.Indented);
+        string newEntries = JsonConvert.SerializeObject(entries, JsonSettings);
         File.WriteAllText(indexPath, newEntries);
     }
 
@@ -262,127 +258,28 @@ public class Program
             {
                 Console.Clear();
                 var saveName = ReadSaveName();
-                bool flag = true;
                 Console.Clear();
                 Console.WriteLine(ToCoolString("Просмотреть данные сохранения"));
                 
-                foreach (var entry in entries)
+                try
                 {
-                    if (entry.Name == saveName)
-                    {
-                        PrintSave(entry, LoadSave(savesDirectory, entry));
-                        flag = false;
-                        AddNewLogString(saveName, "Просмотр данных сохранения", true);
-                        break;
-                    }
+                    var entry = FindByName(entries, saveName);
+                    var save = LoadSave(savesDirectory, entry);
+                    PrintSave(entry, save);
+                    AddNewLogString(saveName, "Просмотр данных сохранения", true);
                 }
-                if (flag)
+                catch (Exception e)
                 {
-                    Console.WriteLine($"Файл {saveName} не найден");
+                    Console.WriteLine($"Не удалось показать сохранение: {e.Message}");
                     AddNewLogString(saveName, "Просмотр данных сохранения", false);
                 }
+                
                 break;
             }
             
             case ConsoleKey.D3:
             {
-                string saveName = ReadSaveName();
-                SaveEntry saveEntry =  new SaveEntry();
-                try
-                {
-                    saveEntry = FindByName(entries, saveName);
-                }
-                catch (Exception e)
-                {
-                    Console.WriteLine("Не удалось прочитать сохранение");
-                    Console.WriteLine(e.Message);
-                    AddNewLogString(saveName, "Изменение хар-ик персонажа", false);
-                    break;
-                }
-                SaveData saveData = LoadSave(savesDirectory, saveEntry);
-                Console.Clear();
-                Console.WriteLine(ToCoolString("Изменение хар-ик персонажа"));
-                Console.WriteLine("Что вы хотите поменять?");
-                Console.WriteLine("1. Карту\n" +
-                                  "2. Координаты\n" +
-                                  "3. Здоровье\n" +
-                                  "4. Предметы инвентаря\n");
-                ConsoleKey pressedKey = Console.ReadKey().Key;
-                Console.Clear();
-                if (pressedKey == ConsoleKey.D1)
-                {
-                    Console.Write("Введите значение, на которое хотите поменять карту: ");
-                    string newMap = saveData.Map;
-                    try
-                    {
-                        newMap = Console.ReadLine();
-                        AddNewLogString(saveName, "Изменение хар-ик персонажа", true);
-                    }
-                    catch
-                    {
-                        Console.WriteLine("Не указано значений, оставляю без изменений");
-                        AddNewLogString(saveName, "Изменение хар-ик персонажа", false);
-                    }
-                    saveData.Map = newMap;
-                }
-                else if (pressedKey == ConsoleKey.D2)
-                {
-                    Position newPos = saveData.Position;
-                    Console.Write("Введите значения, на которые хотите поменять позицию(X Y): ");
-                    try
-                    {
-                        string[] buff = Console.ReadLine().Split(' ');
-                        newPos.X = Convert.ToInt32(buff[0]);
-                        newPos.Y = Convert.ToInt32(buff[1]);
-                        AddNewLogString(saveName, "Изменение хар-ик персонажа", true);
-                    }
-                    catch
-                    {
-                        Console.WriteLine("Не указано значений, либо они указаны неправильно. Оставляю без изменений");
-                        AddNewLogString(saveName, "Изменение хар-ик персонажа", false);
-                    }
-                    saveData.Position = newPos;
-                }
-                else if (pressedKey == ConsoleKey.D3)
-                {
-                    Console.Write("Введите значение, на которое хотите поменять здоровье: ");
-                    int newHealth = saveData.Health;
-                    try
-                    {
-                        newHealth = Convert.ToInt32(Console.ReadLine());
-                        AddNewLogString(saveName, "Изменение хар-ик персонажа", true);
-                    }
-                    catch
-                    {
-                        Console.WriteLine("Не указано значений, либо они указаны неправильно. Оставляю без изменений");
-                        AddNewLogString(saveName, "Изменение хар-ик персонажа", false);
-                    }
-                    saveData.Health = newHealth;
-                }
-                else
-                {
-                    List<string> newItems = saveData.Inventory;
-                    Console.Write("Введите значения, на которые хотите поменять предметы(I1,I2,I3,...): ");
-                    try
-                    {
-                        string[] buff = Console.ReadLine().Split(',');
-                        newItems.Clear();
-                        foreach (var item in buff)
-                        {
-                            newItems.Add(item);
-                        }
-                        AddNewLogString(saveName, "Изменение хар-ик персонажа", true);
-                    }
-                    catch
-                    {
-                        Console.WriteLine("Не указано значений, либо они указаны неправильно. Оставляю без изменений");
-                        AddNewLogString(saveName, "Изменение хар-ик персонажа", false);
-                    }
-                    saveData.Inventory = newItems;
-                }
-                saveEntry.UpdatedAt = DateTime.Now.ToLocalTime();
-                SaveGame(savesDirectory,saveEntry, saveData);
-                SaveIndex(indexPath, entries);
+                EditSave(entries, savesDirectory, indexPath);
                 break;
             }
             
@@ -435,6 +332,129 @@ public class Program
                 }
                 break;
             }
+        }
+    }
+    
+    private static void EditSave(List<SaveEntry> entries, string savesDirectory, string indexPath)
+    {
+        var saveName = ReadSaveName();
+
+        SaveEntry saveEntry;
+        SaveData saveData;
+        try
+        {
+            saveEntry = FindByName(entries, saveName);
+            saveData = LoadSave(savesDirectory, saveEntry);
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine($"Не удалось прочитать сохранение: {e.Message}");
+            AddNewLogString(saveName, "Изменение хар-ик персонажа", false);
+            return;
+        }
+
+        Console.Clear();
+        Console.WriteLine(ToCoolString("Изменение хар-ик персонажа"));
+        Console.WriteLine("Что вы хотите поменять?");
+        Console.WriteLine("1. Карту\n" +
+                          "2. Координаты\n" +
+                          "3. Здоровье\n" +
+                          "4. Предметы инвентаря\n");
+        var pressedKey = Console.ReadKey().Key;
+        Console.Clear();
+
+        var success = ApplyEdit(saveData, pressedKey);
+
+        if (!success)
+        {
+            AddNewLogString(saveName, "Изменение хар-ик персонажа", false);
+            return;
+        }
+
+        try
+        {
+            saveEntry.UpdatedAt = DateTime.Now.ToLocalTime();
+            SaveGame(savesDirectory, saveEntry, saveData);
+            SaveIndex(indexPath, entries);
+            AddNewLogString(saveName, "Изменение хар-ик персонажа", true);
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine($"Не удалось записать изменения: {e.Message}");
+            AddNewLogString(saveName, "Изменение хар-ик персонажа", false);
+        } 
+    }
+
+    private static bool ApplyEdit(SaveData saveData, ConsoleKey pressedKey)
+    {
+        switch (pressedKey)
+        {
+            case ConsoleKey.D1:
+            {
+                Console.Write("Введите новую карту: ");
+                var input = Console.ReadLine();
+                if (string.IsNullOrWhiteSpace(input))
+                {
+                    Console.WriteLine("Пустой ввод — карта не изменена.");
+                    return false;
+                }
+                saveData.Map = input;
+                return true;
+            }
+            case ConsoleKey.D2:
+            {
+                Console.Write("Введите координаты X Y: ");
+                var input = Console.ReadLine();
+                if (string.IsNullOrWhiteSpace(input))
+                {
+                    Console.WriteLine("Пустой ввод — координаты не изменены.");
+                    return false;
+                }
+                var buff = input.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                if (buff.Length < 2 || !int.TryParse(buff[0], out var x) || !int.TryParse(buff[1], out var y))
+                {
+                    Console.WriteLine("Неверный ввод — координаты не изменены.");
+                    return false;
+                }
+                saveData.Position = new Position { X = x, Y = y };
+                return true;
+            }
+            case ConsoleKey.D3:
+            {
+                Console.Write("Введите новое здоровье: ");
+                var input = Console.ReadLine();
+                if (string.IsNullOrWhiteSpace(input) || !int.TryParse(input, out var hp))
+                {
+                    Console.WriteLine("Неверный ввод — здоровье не изменено.");
+                    return false;
+                }
+                saveData.Health = hp;
+                return true;
+            }
+            case ConsoleKey.D4:
+            {
+                Console.Write("Введите предметы через запятую (I1,I2,...): ");
+                var input = Console.ReadLine();
+                if (string.IsNullOrWhiteSpace(input))
+                {
+                    Console.WriteLine("Пустой ввод — инвентарь не изменён.");
+                    return false;
+                }
+                var items = input.Split(',', StringSplitOptions.RemoveEmptyEntries)
+                                 .Select(s => s.Trim())
+                                 .Where(s => s.Length > 0)
+                                 .ToList();
+                if (items.Count == 0)
+                {
+                    Console.WriteLine("Пустой ввод — инвентарь не изменён.");
+                    return false;
+                }
+                saveData.Inventory = items;
+                return true;
+            }
+            default:
+                Console.WriteLine("Неизвестный пункт меню.");
+                return false;
         }
     }
 }

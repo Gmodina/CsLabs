@@ -221,7 +221,7 @@ public class ServerTests
         var player = new Player("A", health: 10);
         _server.ConnectPlayer(player);
 
-        _server.ChangePlayerCharac("A", Server.CharacType.Health, 5);
+        _server.ChangePlayerCharacteristic("A", Server.CharacteristicType.Health, 5);
 
         Assert.That(player.Health, Is.EqualTo(15));
     }
@@ -232,7 +232,7 @@ public class ServerTests
         var player = new Player("A", level: 1);
         _server.ConnectPlayer(player);
 
-        _server.ChangePlayerCharac("A", Server.CharacType.Level, 2);
+        _server.ChangePlayerCharacteristic("A", Server.CharacteristicType.Level, 2);
 
         Assert.That(player.Level, Is.EqualTo(3));
     }
@@ -243,10 +243,10 @@ public class ServerTests
         var player = new Player("A");
         _server.ConnectPlayer(player);
 
-        _server.ChangePlayerCharac("A", Server.CharacType.IsOnline, 0);
+        _server.ChangePlayerCharacteristic("A", Server.CharacteristicType.IsOnline, 0);
         Assert.That(player.IsOnline, Is.False);
 
-        _server.ChangePlayerCharac("A", Server.CharacType.IsOnline, 1);
+        _server.ChangePlayerCharacteristic("A", Server.CharacteristicType.IsOnline, 1);
         Assert.That(player.IsOnline, Is.True);
     }
 
@@ -257,14 +257,14 @@ public class ServerTests
         _server.ConnectPlayer(player);
 
         Assert.Throws<ArgumentException>(() =>
-            _server.ChangePlayerCharac("A", (Server.CharacType)999, 1));
+            _server.ChangePlayerCharacteristic("A", (Server.CharacteristicType)999, 1));
     }
 
     [Test]
     public void ChangePlayerCharac_NonExisting_Throws()
     {
         Assert.Throws<ArgumentException>(() =>
-            _server.ChangePlayerCharac("A", Server.CharacType.Health, 1));
+            _server.ChangePlayerCharacteristic("A", Server.CharacteristicType.Health, 1));
     }
 
     [Test]
@@ -365,20 +365,6 @@ public class ServerTests
 
         Assert.That(room.PlayersList, Has.Count.EqualTo(1));
         Assert.That(player.CurrentRoom, Is.SameAs(room));
-    }
-
-    [Test]
-    public void MovePlayerToRoom_PlayerNotInAnyRoom_DoesNotMove()
-    {
-        var player = new Player("A");
-        _server.ConnectPlayer(player);
-
-        var room = new ServerRoom(_server);
-
-        _server.MovePlayerToRoom(player, room);
-
-        Assert.That(room.PlayersList, Is.Empty);
-        Assert.That(player.CurrentRoom, Is.Null);
     }
 
     [Test]

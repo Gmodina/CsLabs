@@ -16,92 +16,120 @@ public static class Program
 }
 
     //добавлен класс для тестирования и улучшения читаемости 
-   public class TreeBuilder(string[] lines)
+  public class TreeBuilder(string[] lines)
+{
+    // Current line in file
+    private int _lineIndex;
+
+    private readonly StringBuilder _result = new();
+
+    public string BuildTree()
     {
-        // Current line in file
-        private int _lineIndex;
+        if (lines.Length == 0)
+            return "Неправильный формат файла";
 
-        // Current nesting level
-        private int _depth;
+        _result.AppendLine(lines[0].Trim());
+        _lineIndex = 1;
 
-        private readonly StringBuilder _result = new();
-
-        public string BuildTree()
+        while (_lineIndex < lines.Length)
         {
-            try
+            var line = lines[_lineIndex].Trim();
+
+            if (line == "")
             {
-                _result.AppendLine(lines[0]);
+                _lineIndex++;
+                continue;
             }
-            catch
+
+            if (line == "END")
             {
+                _lineIndex++;
+                break;
+            }
+
+            if (!line.StartsWith("BEGIN "))
                 return "Неправильный формат файла";
-            }
 
-            _lineIndex = 1;
-            PrintTree();
-            return _result.ToString();
+            if (!ParseChild(""))
+                return "Неправильный формат файла";
         }
         
-        private void PrintTree()
-        {
-            while (_lineIndex < lines.Length)
-            {
-                var line = lines[_lineIndex].Trim();
-            
-                //if заменён на switch для улучшения читаемости
-                switch (line)
-                {
-                    case "":
-                        //+=2 заменено на +=1 для корректного пропуска строки
-                        _lineIndex += 1;
-                        continue;
-                    case "END":
-                        _depth--;
-                        _lineIndex++;
-                        return;
-                }
+        for (; _lineIndex < lines.Length; _lineIndex++)
+            if (lines[_lineIndex].Trim() != "")
+                return "Неправильный формат файла";
 
-                if (line.StartsWith("BEGIN "))
-                {
-                    var name = line.Substring(5);
-
-                    _result.Append(GetIndent());
-                    //добавлен блок для написания символа "└─" в конец ветки
-                    if (_lineIndex + 2 <= lines.Length-1)
-                    {
-                        if (lines[_lineIndex + 2].Trim() == "END" && lines[_lineIndex + 1].Trim() == "END")
-                        {
-                            _result.AppendLine("└─" + name);
-                        }
-                        else
-                        {
-                            _result.AppendLine("├─" + name);
-                        }
-                    }
-                    else
-                    {
-                        _result.AppendLine("└─" + name);
-                    }
-                
-
-                    _depth++;
-                    //перемещено внутрь цикла из-за возникновения бесконечной рекурсии
-                    _lineIndex++;
-                    PrintTree();
-                }
-            }
-        }
-        
-        private string GetIndent()
-        {
-            var result = "";
-
-            //i = 0 исправлено на i=1 из-за неправильной отрисовки глубины древа
-            for (var i = 1; i <= _depth; i++)
-            {
-                result += "│ ";
-            }
-
-            return result;
-        }
+        return _result.ToString();
     }
+    
+    private bool ParseChild(string ancestorPrefix)
+    {
+        var isLast = !HasSiblingAfterCurrentSubtree();
+        var name = lines[_lineIndex].Trim().Substring(6).Trim();
+        _lineIndex++;
+
+        _result.AppendLine(ancestorPrefix + (isLast ? "└─ " : "├─ ") + name);
+
+        var childPrefix = ancestorPrefix + (isLast ? "  " : "│ ");
+
+        while (_lineIndex < lines.Length)
+        {
+            var inner = lines[_lineIndex].Trim();
+
+            if (inner == "")
+            {
+                _lineIndex++;
+                continue;
+            }
+
+            if (inner == "END")
+            {
+                _lineIndex++;
+                return true;
+            }
+
+            if (!inner.StartsWith("BEGIN "))
+                return false;
+
+            if (!ParseChild(childPrefix))
+                return false;
+        }
+
+        return false;
+    }
+    
+    private bool HasSiblingAfterCurrentSubtree()
+    {
+        var depth = 0;
+
+        for (var i = _lineIndex + 1; i < lines.Length; i++)
+        {
+            var line = lines[i].Trim();
+            if (line == "") continue;
+
+            if (line == "END")
+            {
+                depth--;
+                if (depth < 0)
+                {
+                    for (var j = i + 1; j < lines.Length; j++)
+                    {
+                        var next = lines[j].Trim();
+                        if (next == "") continue;
+                        return next.StartsWith("BEGIN ");
+                    }
+                    return false;
+                }
+            }
+            else if (line.StartsWith("BEGIN "))
+            {
+                depth++;
+            }
+            else
+            {
+                return false;
+            }
+        }
+
+        return false;
+    }
+}

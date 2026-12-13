@@ -469,4 +469,58 @@ public class PlayerTests
         Assert.That(output, Does.Contain("Defense: 5"));
         Assert.That(output, Does.Contain("Mana: 75"));
     }
+    
+    // ── Новые проверки ──
+
+    [Test]
+    public void Constructor_NaNMaxHealth_ThrowsArgumentException()
+    {
+        Assert.Throws<ArgumentException>(() => new Player("Test", float.NaN));
+    }
+
+    [Test]
+    public void RestoreHealth_NaN_ThrowsArgumentException()
+    {
+        var player = new Player("Test", 100f);
+        Assert.Throws<ArgumentException>(() => player.RestoreHealth(float.NaN));
+    }
+
+    [Test]
+    public void FullConstructor_NegativeGold_ThrowsArgumentException()
+    {
+        Assert.Throws<ArgumentException>(() =>
+            new Player("Aria", CharacterClass.Mage, 500f, 1u, -3f, 0u, 1, 1, 100));
+    }
+
+    [TestCase("  ")]
+    [TestCase("\t")]
+    public void AddItem_WhitespaceOnly_Throws(string item)
+    {
+        var player = new Player("Test", 100f);
+        Assert.Throws<InvalidOperationException>(() => player.AddItem(item));
+    }
+
+    [Test]
+    public void AddXp_AtMaxLevel_LevelIsPreserved()
+    {
+        var player = new Player("Test", CharacterClass.Warrior,
+            maxHealth: 100f, level: uint.MaxValue, gold: 0f, xp: 0u,
+            power: 1, defense: 1, mana: 100);
+
+        player.AddXp(1000);
+
+        Assert.That(player.Level, Is.EqualTo(uint.MaxValue));
+    }
+
+    [Test]
+    public void AddXp_XpOverflow_ThrowsAndPreservesState()
+    {
+        var player = new Player("Test", CharacterClass.Warrior,
+            maxHealth: 100f, level: 1u, gold: 0f, xp: uint.MaxValue,
+            power: 1, defense: 1, mana: 100);
+
+        Assert.Throws<InvalidOperationException>(() => player.AddXp(uint.MaxValue));
+        Assert.That(player.Xp, Is.EqualTo(uint.MaxValue));
+        Assert.That(player.Level, Is.EqualTo(1u));
+    }
 }
