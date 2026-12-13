@@ -39,7 +39,7 @@ public class SaveManagerTests
     [Test]
     public void LoadIndex_ReadsSaveEntry()
     {
-        List<Program.SaveEntry> entries = Program.LoadIndex(_indexPath);
+        List<Program.SaveEntry> entries = Program.LoadIndex(_indexPath)!;
 
         Assert.That(entries, Has.Count.EqualTo(1));
         Assert.That(entries[0].Name, Is.EqualTo("slot-01"));
@@ -49,7 +49,7 @@ public class SaveManagerTests
     [Test]
     public void FindByName_IsCaseInsensitive()
     {
-        List<Program.SaveEntry> entries = Program.LoadIndex(_indexPath);
+        List<Program.SaveEntry> entries = Program.LoadIndex(_indexPath)!;
 
         Program.SaveEntry entry = Program.FindByName(entries, "SLOT-01");
 
@@ -97,7 +97,7 @@ public class SaveManagerTests
     [Test]
     public void SaveIndex_WritesEntriesThatCanBeLoadedAgain()
     {
-        List<Program.SaveEntry> entries = Program.LoadIndex(_indexPath);
+        List<Program.SaveEntry> entries = Program.LoadIndex(_indexPath)!;
         entries.Add(new Program.SaveEntry
         {
             Name = "manual",
@@ -141,7 +141,7 @@ public class SaveManagerTests
     [Test]
     public void DeleteSave_RemovesFileAndIndexEntry()
     {
-        List<Program.SaveEntry> entries = Program.LoadIndex(_indexPath);
+        List<Program.SaveEntry> entries = Program.LoadIndex(_indexPath)!;
         Program.SaveEntry entry = entries[0];
 
         Program.DeleteSave(_savesDirectory, _indexPath, entries, entry);
