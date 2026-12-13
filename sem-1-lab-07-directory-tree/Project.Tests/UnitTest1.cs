@@ -86,4 +86,28 @@ public class TreeBuilderTests
         
         Assert.That(actualResult, Is.EqualTo(expectedResult));
     }
+    
+    [Test]
+    public void BuildTree_WithoutTrailingEndForRoot_IsValid()
+    {
+        string[] inputLines =
+        [
+            "A",
+            "BEGIN B",
+            "BEGIN C",
+            "END",
+            "BEGIN D",
+            "END",
+            "END",
+            "BEGIN E",
+            "END"
+        ];
+
+        var builder = new TreeBuilder(inputLines);
+        string actualResult = builder.BuildTree();
+
+        string expectedResult = "A\r\n├─ B\r\n│ ├─ C\r\n│ └─ D\r\n└─ E\r\n";
+
+        Assert.That(actualResult, Is.EqualTo(expectedResult));
+    }
 }
