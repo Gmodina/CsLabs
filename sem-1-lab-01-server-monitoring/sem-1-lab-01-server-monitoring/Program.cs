@@ -98,9 +98,9 @@ class Program
     public static string PickRandomName()
     { 
         Random rand = new Random();
-        string[] name = { "Georg", "Dmitriy", "Leon", "John", "Smit" };
+        string[] name = { "Georg", "Dmitriy", "Leon", "John", "Smith" };
         string[] surname = { "The Great", "The Swordmaster", "The Handwasher", "The Unbeaten" };
-        return name[rand.Next(0, name.Length)] + " " +  surname[rand.Next(0, surname.Length)];
+        return name[rand.Next(0, name.Length)] + " " + surname[rand.Next(0, surname.Length)];
     }
     
     /*
